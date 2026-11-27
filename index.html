@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediCare Voice | Doctor appointments by conversation</title>
+<style>
+:root{--blue:#1558d6;--navy:#10264b;--ink:#1d2939;--muted:#667085;--bg:#f4f7fc;--line:#e5eaf2;--green:#07845b}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:white;border-bottom:1px solid var(--line);padding:16px max(20px,calc((100% - 1080px)/2));display:flex;align-items:center;justify-content:space-between}
+.brand{font-weight:800;font-size:21px;color:var(--navy)}.brand span{color:var(--blue)}.tag{font-size:12px;color:var(--muted)}
+main{max-width:1080px;margin:28px auto;padding:0 18px;display:grid;grid-template-columns:1.1fr .9fr;gap:22px}
+.panel{background:white;border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:0 8px 24px #17345b0a}
+h1{font-size:30px;margin:4px 0 8px;color:var(--navy)}h2{font-size:18px;margin:0 0 14px}.sub{color:var(--muted);line-height:1.55;margin:0 0 22px}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+select,button,input{font:inherit;border-radius:12px;border:1px solid var(--line);padding:12px;background:white;color:var(--ink)}
+button{cursor:pointer;font-weight:650}button.primary{background:var(--blue);color:white;border-color:var(--blue)}button:disabled{opacity:.5;cursor:not-allowed}
+.micwrap{display:flex;justify-content:center;margin:24px 0 12px}.mic{width:104px;height:104px;border:0;border-radius:50%;background:var(--blue);color:white;font-size:34px;box-shadow:0 10px 24px #1558d633}.mic.listening{background:#d92d20;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 14px #d92d2022}}
+.status{text-align:center;color:var(--muted);font-size:13px;min-height:20px}.hint{text-align:center;color:var(--muted);font-size:13px}
+.chat{height:300px;overflow:auto;background:#f8faff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:18px}
+.msg{padding:10px 12px;border-radius:14px;margin:8px 0;max-width:90%;line-height:1.4;font-size:14px}.bot{background:white;border:1px solid var(--line)}.user{background:#e8f0ff;margin-left:auto}
+.quick{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.quick button{font-size:13px;padding:9px 11px}
+.doctor{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;display:flex;justify-content:space-between;gap:10px}.doctor small{color:var(--muted)}.fee{font-weight:750;color:var(--navy);white-space:nowrap}
+.steps{display:flex;gap:6px;margin:18px 0}.step{height:5px;flex:1;background:#e8edf5;border-radius:10px}.step.on{background:var(--blue)}
+.note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:18px}
+.success{background:#ecfdf3;border:1px solid #abefc6;padding:16px;border-radius:14px;color:#05603a}
+@media(max-width:780px){main{grid-template-columns:1fr;margin:16px auto}.panel{padding:18px}h1{font-size:25px}}
+</style></head>
+<body>
+<header><div><div class="brand">MediCare<span>Voice</span></div><div class="tag">Healthcare appointments, made easier by speaking</div></div><div class="tag">Prototype • India</div></header>
+<main>
+<section class="panel">
+  <h1>Your health, one conversation away.</h1>
+  <p class="sub">Tell MediCare Voice what kind of doctor you need. We’ll guide you through a sample appointment booking.</p>
+  <div class="controls"><label for="language"><b>Conversation language</b></label>
+    <select id="language"><option value="en-IN">English (India)</option><option value="hi-IN">हिन्दी</option></select>
+    <button id="reset">Start over</button></div>
+  <div class="steps"><div class="step on" id="s1"></div><div class="step" id="s2"></div><div class="step" id="s3"></div><div class="step" id="s4"></div></div>
+  <div class="micwrap"><button class="mic" id="mic" aria-label="Start voice input">🎙</button></div>
+  <div class="status" id="status">Tap the microphone and speak, or use a sample request below.</div>
+  <div class="hint">Example: “I need a cardiologist tomorrow in Delhi.”</div>
+  <div class="chat" id="chat" aria-live="polite"></div>
+  <div class="quick">
+    <button data-say="I need a cardiologist tomorrow in Delhi.">Find a cardiologist</button>
+    <button data-say="I need a skin specialist in Delhi.">Find a dermatologist</button>
+    <button data-say="I want to book an appointment.">Book an appointment</button>
+  </div>
+  <div class="note">Voice input uses your browser’s speech-recognition support where available. If it is unavailable or unclear, use the sample buttons or text input. This prototype uses fictional sample doctors and does not make real bookings or provide medical advice.</div>
+</section>
+<aside class="panel">
+  <h2>Appointment details</h2>
+  <div id="details"><p class="sub">Your selected doctor and booking summary will appear here.</p></div>
+  <div id="doctorList"></div>
+  <div id="confirmArea"></div>
+</aside>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let stage=0, specialty="general physician", locationName="Delhi", selected=null, dateText="tomorrow";
+const doctors=[
+ {name:"Dr. Aanya Sharma",spec:"Cardiologist",fee:"₹600",time:"10:30 AM",place:"City Heart Clinic, Delhi",rating:"4.8"},
+ {name:"Dr. Rohan Mehta",spec:"Cardiologist",fee:"₹500",time:"12:00 PM",place:"Metro Care Centre, Delhi",rating:"4.7"},
+ {name:"Dr. Nisha Verma",spec:"Dermatologist",fee:"₹450",time:"11:15 AM",place:"SkinWell Clinic, Delhi",rating:"4.9"},
+ {name:"Dr. Kabir Das",spec:"General Physician",fee:"₹350",time:"4:00 PM",place:"Neighbourhood Health Clinic, Delhi",rating:"4.6"}
+];
+function add(text,who){let d=document.createElement("div");d.className="msg "+who;d.textContent=text;$("chat").appendChild(d);$("chat").scrollTop=$("chat").scrollHeight}
+function say(text){add(text,"bot");if("speechSynthesis"in window){let u=new SpeechSynthesisUtterance(text);u.lang=$("language").value;window.speechSynthesis.speak(u)}}
+function setStage(n){stage=n;["s1","s2","s3","s4"].forEach((x,i)=>$(x).classList.toggle("on",i<=n))}
+function start(){stage=0;selected=null;$("chat").innerHTML="";$("doctorList").innerHTML="";$("confirmArea").innerHTML="";$("details").innerHTML='<p class="sub">Your selected doctor and booking summary will appear here.</p>';setStage(0);say("Hello! Welcome to MediCare Voice. Which type of doctor do you need, and in which city?")}
+function process(text){
+ add(text,"user");let t=text.toLowerCase();
+ if(stage===0){
+   if(t.includes("skin")||t.includes("derma"))specialty="Dermatologist";
+   else if(t.includes("heart")||t.includes("cardio"))specialty="Cardiologist";
+   else specialty="General Physician";
+   if(t.includes("noida"))locationName="Noida";else if(t.includes("gurgaon")||t.includes("gurugram"))locationName="Gurugram";else if(t.includes("delhi"))locationName="Delhi";
+   dateText=t.includes("today")?"today":"tomorrow";
+   setStage(1);say("I found sample "+specialty.toLowerCase()+" options in "+locationName+". Please review the doctors and choose a time that suits you.");
+   renderDoctors();return;
+ }
+ if(stage===1){say("Please select one of the doctors shown on the right. You can choose by tapping a doctor card.");return}
+ if(stage===2){say("Your appointment details are ready. Please say confirm to complete this demo booking, or say change to select another doctor.");return}
+}
+function renderDoctors(){
+ let list=doctors.filter(d=>d.spec===specialty);if(!list.length)list=[doctors[3]];
+ $("doctorList").innerHTML="<h2>Available "+specialty+"s</h2>"+list.map((d,i)=>`<div class="doctor"><div><b>${d.name}</b><br><small>${d.spec} • ★ ${d.rating}<br>${d.time} • ${d.place}</small></div><div><div class="fee">${d.fee}</div><button class="primary choose" data-name="${d.name}">Choose</button></div></div>`).join("");
+ document.querySelectorAll(".choose").forEach(b=>b.onclick=()=>choose(b.dataset.name));
+}
+function choose(name){selected=doctors.find(d=>d.name===name);setStage(2);$("details").innerHTML=`<h2>Review your appointment</h2><p><b>${selected.name}</b><br>${selected.spec}<br>${dateText} • ${selected.time}<br>${selected.place}<br>Consultation fee: ${selected.fee}</p>`;$("confirmArea").innerHTML='<button class="primary" id="confirm">Confirm demo booking</button> <button id="change">Change doctor</button>';$("confirm").onclick=confirmBooking;$("change").onclick=()=>{setStage(1);renderDoctors();say("No problem. Please choose another doctor.")};say("You selected "+selected.name+" at "+selected.time+". The consultation fee is "+selected.fee+". Would you like to confirm?")}
+function confirmBooking(){setStage(3);let ref="MCV-"+Math.floor(100000+Math.random()*900000);$("details").innerHTML=`<div class="success"><h2>Demo appointment confirmed ✓</h2><b>${selected.name}</b><br>${selected.spec}<br>${dateText} • ${selected.time}<br>${selected.place}<br>Fee: ${selected.fee}<br><br>Booking reference: <b>${ref}</b></div>`;$("confirmArea").innerHTML='<button id="new">Book another appointment</button>';$("new").onclick=start;say("Your demo appointment is confirmed. Your reference number is "+ref+". Thank you for using MediCare Voice.")}
+$("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$("status").textContent="Speech recognition is not available in this browser. Use a sample request.";return}let r=new SR();r.lang=$("language").value;r.interimResults=false;r.maxAlternatives=1;$("mic").classList.add("listening");$("status").textContent="Listening… please speak now.";r.onresult=e=>process(e.results[0][0].transcript);r.onerror=e=>$("status").textContent="I couldn't understand that. Please try again or use a sample request.";r.onend=()=>{$("mic").classList.remove("listening");if($("status").textContent==="Listening… please speak now.")$("status").textContent="Tap the microphone to speak again."};r.start()};
+document.querySelectorAll("[data-say]").forEach(b=>b.onclick=()=>process(b.dataset.say));$("reset").onclick=start;
+start();
+</script></body></html>
